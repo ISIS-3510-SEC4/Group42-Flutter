@@ -11,7 +11,9 @@ enum AnalyticsEventType {
   planningFlowCompleted('PLANNING_FLOW_COMPLETED'),
   featureUsed('FEATURE_USED'),
   filterUsed('FILTER_USED'),
-  meetingCreated('MEETING_CREATED');
+  meetingCreated('MEETING_CREATED'),
+  draftCreated('DRAFT_CREATED'),
+  draftCompleted('DRAFT_COMPLETED');
 
   const AnalyticsEventType(this.wireName);
 
