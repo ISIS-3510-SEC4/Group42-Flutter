@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_dimensions.dart';
+import '../constants/input_limits.dart';
 
 class AvatarSelector extends StatelessWidget {
   final String currentAvatarUrl;
@@ -106,6 +107,7 @@ class AvatarSelector extends StatelessWidget {
                 const SizedBox(height: AppDimensions.paddingL),
                 TextField(
                   controller: customUrlController,
+                  inputFormatters: [InputLimits.noEmoji],
                   decoration: InputDecoration(
                     labelText: 'Or enter a custom URL',
                     labelStyle: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
