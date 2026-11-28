@@ -234,6 +234,18 @@ class _MeetingDetailPageState extends State<MeetingDetailPage> {
             ),
             const SizedBox(height: AppDimensions.paddingM),
           ],
+          // Notas personales de la reunión (se guardan solo en el teléfono).
+          SizedBox(
+            width: double.infinity,
+            child: EspotiButton(
+              label: 'Meeting notes',
+              variant: EspotiButtonVariant.secondary,
+              onPressed: () => Navigator.pushNamed(
+                  context, AppRoutes.meetingNotes,
+                  arguments: {'meetingId': meeting.id}),
+            ),
+          ),
+          const SizedBox(height: AppDimensions.paddingM),
           // Solo el organizador puede editar (igual que en las reglas).
           if (meeting.status != MeetingRecord.canceled &&
               meeting.organizerId == AuthService().currentUser?.uid)
