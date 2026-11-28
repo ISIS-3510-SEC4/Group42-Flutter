@@ -12,6 +12,17 @@ enum AnalyticsEventType {
   featureUsed('FEATURE_USED'),
   filterUsed('FILTER_USED'),
   meetingCreated('MEETING_CREATED'),
+
+  // Sprint 4 · Buy Me a Coffee business question. The app writes the funnel
+  // events; SUCCESS and FAILED are written ONLY by the payment backend after
+  // verifying the transaction (firestore.rules does not let clients create
+  // them), so they always correspond to a verified result.
+  coffeeSupportViewed('COFFEE_SUPPORT_VIEWED'),
+  coffeeAmountSelected('COFFEE_AMOUNT_SELECTED'),
+  coffeePaymentInitiated('COFFEE_PAYMENT_INITIATED'),
+  coffeePaymentSuccess('COFFEE_PAYMENT_SUCCESS'),
+  coffeePaymentFailed('COFFEE_PAYMENT_FAILED'),
+  coffeePaymentCancelled('COFFEE_PAYMENT_CANCELLED'),
   draftCreated('DRAFT_CREATED'),
   draftCompleted('DRAFT_COMPLETED');
 

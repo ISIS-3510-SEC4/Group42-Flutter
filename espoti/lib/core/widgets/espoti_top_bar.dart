@@ -111,7 +111,7 @@ class EspotiMenu {
                     subtitle: 'Recommendation acceptance rate'),
                 item(ctx, Icons.insights, 'Analytics dashboard',
                     AppRoutes.analyticsDashboard,
-                    subtitle: 'Planning abandonment + meeting peaks (live)'),
+                    subtitle: 'Planning abandonment, meeting peaks, contributions (live)'),
               ],
             ),
           ),
