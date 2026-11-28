@@ -17,7 +17,19 @@ class StoredPlaces {
 class ZonePlacesStore {
   static const _boxName = 'places_by_zone';
 
-  Future<Box<Map>> get _box => Hive.openBox<Map>(_boxName);
+  // Micro-optimization: open the box once and reuse the same Future, instead
+  // of calling Hive.openBox (an async lookup) on every save and read.
+  static Future<Box<Map>>? _openBox;
+
+  Future<Box<Map>> get _box {
+    final pending = _openBox;
+    if (pending != null) return pending;
+    final opening = Hive.openBox<Map>(_boxName);
+    _openBox = opening;
+    // If opening fails, allow a later call to try again.
+    opening.then<void>((_) {}, onError: (Object error) => _openBox = null);
+    return opening;
+  }
 
   Future<void> save(String zone, List<PlaceCandidate> places) async {
     final box = await _box;

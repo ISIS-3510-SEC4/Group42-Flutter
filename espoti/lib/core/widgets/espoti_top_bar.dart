@@ -74,6 +74,8 @@ class EspotiMenu {
                 item(ctx, Icons.event, 'Meetings', AppRoutes.meetings),
                 item(ctx, Icons.add_circle_outline, 'Create meeting',
                     AppRoutes.createMeeting),
+                item(ctx, Icons.edit_note, 'My drafts', AppRoutes.myDrafts,
+                    subtitle: 'Meetings saved on this device'),
                 ValueListenableBuilder<VotingOverview>(
                   valueListenable: MeetingVotingService.instance.overview,
                   builder: (_, overview, __) => item(
@@ -94,9 +96,13 @@ class EspotiMenu {
                 ),
                 item(ctx, Icons.group, 'Friends', AppRoutes.friends),
                 item(ctx, Icons.person, 'My profile', AppRoutes.profile),
+                item(ctx, Icons.bar_chart, 'My stats', AppRoutes.myStats),
                 item(ctx, Icons.sensors, 'Motion sensor', AppRoutes.motionSensor,
                     subtitle: 'Live accelerometer reading'),
                 const Divider(),
+                item(ctx, Icons.leaderboard_outlined, 'Analytics BQ Type 3',
+                    AppRoutes.featureUsage,
+                    subtitle: 'Least used feature per week'),
                 item(ctx, Icons.analytics, 'Analytics BQ Type 5',
                     AppRoutes.bq5Analytics,
                     subtitle: 'Recommendation acceptance rate'),
