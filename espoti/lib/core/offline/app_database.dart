@@ -25,7 +25,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const String _dbName = 'espoti_local.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 5;
 
   Database? _db;
   bool _initFailed = false;
@@ -150,7 +150,10 @@ class AppDatabase {
       )
     ''');
 
-    // 6. Buy Me a Coffee contributions (Sprint 4, v4)
+    // 6. Meeting drafts (local only, never synced)
+    _createDraftsTable(batch);
+
+    // 7. Buy Me a Coffee contributions (Sprint 4, v5)
     batch.execute(coffeeContributionsTable);
     batch.execute(coffeeContributionsIndex);
 
@@ -180,6 +183,21 @@ class AppDatabase {
   static const String coffeeContributionsIndex =
       'CREATE INDEX IF NOT EXISTS idx_coffee_user ON coffee_contributions(userId, createdAt DESC)';
 
+  /// Same schema as the Kotlin app's `meeting_drafts` table.
+  static void _createDraftsTable(Batch batch) {
+    batch.execute('''
+      CREATE TABLE IF NOT EXISTS meeting_drafts (
+        id TEXT PRIMARY KEY,
+        owner_uid TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    batch.execute('CREATE INDEX IF NOT EXISTS idx_meeting_drafts_owner_updated '
+        'ON meeting_drafts(owner_uid, updated_at)');
+  }
+
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     // v2: invitees with e-mail and invitation status (JSON list).
     if (oldVersion < 2) {
@@ -189,9 +207,15 @@ class AppDatabase {
     if (oldVersion < 3) {
       await db.execute('ALTER TABLE meetings ADD COLUMN candidates TEXT');
     }
-    // v4 (Sprint 4): contribuciones de "Buy Me a Coffee". Solo agrega una
-    // tabla nueva: no toca los datos existentes.
+    // v4: local meeting drafts.
     if (oldVersion < 4) {
+      final batch = db.batch();
+      _createDraftsTable(batch);
+      await batch.commit(noResult: true);
+    }
+    // v5 (Sprint 4): contribuciones de "Buy Me a Coffee". Solo agrega una
+    // tabla nueva: no toca los datos existentes.
+    if (oldVersion < 5) {
       await db.execute(coffeeContributionsTable);
       await db.execute(coffeeContributionsIndex);
     }
@@ -618,6 +642,46 @@ class AppDatabase {
       debugPrint('AppDatabase: error parsing pending op: $e');
       return null;
     }
+  }
+
+  // ===========================================================================
+  // MEETING DRAFTS (raw rows; the repository maps them to MeetingDraft)
+  // ===========================================================================
+
+  /// Returns false when SQLite is unavailable so the caller can fall back.
+  Future<bool> saveDraft(Map<String, Object?> row) async {
+    final db = await database;
+    if (db == null) return false;
+    await db.insert('meeting_drafts', row,
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    return true;
+  }
+
+  /// Null when SQLite is unavailable.
+  Future<List<Map<String, Object?>>?> getDrafts(String ownerUid) async {
+    final db = await database;
+    if (db == null) return null;
+    return db.query(
+      'meeting_drafts',
+      where: 'owner_uid = ?',
+      whereArgs: [ownerUid],
+      orderBy: 'updated_at DESC',
+    );
+  }
+
+  Future<Map<String, Object?>?> getDraft(String id) async {
+    final db = await database;
+    if (db == null) return null;
+    final rows = await db.query('meeting_drafts',
+        where: 'id = ?', whereArgs: [id], limit: 1);
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  Future<bool> deleteDraft(String id) async {
+    final db = await database;
+    if (db == null) return false;
+    await db.delete('meeting_drafts', where: 'id = ?', whereArgs: [id]);
+    return true;
   }
 
   // ===========================================================================
