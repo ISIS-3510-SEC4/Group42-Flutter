@@ -19,8 +19,12 @@ class EspotiBottomNavigation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Height of Android's own navigation keys / gesture bar. On edge-to-edge
+    // devices the app draws behind it, so the bar grows by that amount and
+    // keeps its icons above the system keys.
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return SizedBox(
-      height: AppDimensions.bottomNavHeight + 12,
+      height: AppDimensions.bottomNavHeight + 12 + bottomInset,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
@@ -30,7 +34,8 @@ class EspotiBottomNavigation extends StatelessWidget {
             right: 0,
             bottom: 0,
             child: Container(
-              height: AppDimensions.bottomNavHeight,
+              height: AppDimensions.bottomNavHeight + bottomInset,
+              padding: EdgeInsets.only(bottom: bottomInset),
               decoration: const BoxDecoration(
                 color: AppColors.primaryBrown,
                 borderRadius: BorderRadius.vertical(
