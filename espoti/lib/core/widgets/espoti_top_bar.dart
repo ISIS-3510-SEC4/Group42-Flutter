@@ -94,6 +94,7 @@ class EspotiMenu {
                 ),
                 item(ctx, Icons.group, 'Friends', AppRoutes.friends),
                 item(ctx, Icons.person, 'My profile', AppRoutes.profile),
+                item(ctx, Icons.bar_chart, 'My stats', AppRoutes.myStats),
                 item(ctx, Icons.sensors, 'Motion sensor', AppRoutes.motionSensor,
                     subtitle: 'Live accelerometer reading'),
                 const Divider(),
