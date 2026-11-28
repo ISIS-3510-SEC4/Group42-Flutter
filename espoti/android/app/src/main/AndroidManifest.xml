@@ -50,6 +50,7 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
+        </intent>
         <!-- Add to calendar (add_2_calendar): calendar apps that accept new events. -->
         <intent>
             <action android:name="android.intent.action.INSERT"/>
