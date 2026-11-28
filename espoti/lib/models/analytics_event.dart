@@ -22,7 +22,7 @@ enum AnalyticsEventType {
   coffeePaymentInitiated('COFFEE_PAYMENT_INITIATED'),
   coffeePaymentSuccess('COFFEE_PAYMENT_SUCCESS'),
   coffeePaymentFailed('COFFEE_PAYMENT_FAILED'),
-  coffeePaymentCancelled('COFFEE_PAYMENT_CANCELLED');
+  coffeePaymentCancelled('COFFEE_PAYMENT_CANCELLED'),
   draftCreated('DRAFT_CREATED'),
   draftCompleted('DRAFT_COMPLETED');
 

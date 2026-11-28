@@ -25,7 +25,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const String _dbName = 'espoti_local.db';
-  static const int _dbVersion = 4;
+  static const int _dbVersion = 5;
 
   Database? _db;
   bool _initFailed = false;
@@ -150,11 +150,12 @@ class AppDatabase {
       )
     ''');
 
-    // 6. Buy Me a Coffee contributions (Sprint 4, v4)
-    batch.execute(coffeeContributionsTable);
-    batch.execute(coffeeContributionsIndex);
     // 6. Meeting drafts (local only, never synced)
     _createDraftsTable(batch);
+
+    // 7. Buy Me a Coffee contributions (Sprint 4, v5)
+    batch.execute(coffeeContributionsTable);
+    batch.execute(coffeeContributionsIndex);
 
     await batch.commit(noResult: true);
   }
@@ -181,6 +182,7 @@ class AppDatabase {
     ''';
   static const String coffeeContributionsIndex =
       'CREATE INDEX IF NOT EXISTS idx_coffee_user ON coffee_contributions(userId, createdAt DESC)';
+
   /// Same schema as the Kotlin app's `meeting_drafts` table.
   static void _createDraftsTable(Batch batch) {
     batch.execute('''
@@ -205,16 +207,17 @@ class AppDatabase {
     if (oldVersion < 3) {
       await db.execute('ALTER TABLE meetings ADD COLUMN candidates TEXT');
     }
-    // v4 (Sprint 4): contribuciones de "Buy Me a Coffee". Solo agrega una
-    // tabla nueva: no toca los datos existentes.
-    if (oldVersion < 4) {
-      await db.execute(coffeeContributionsTable);
-      await db.execute(coffeeContributionsIndex);
     // v4: local meeting drafts.
     if (oldVersion < 4) {
       final batch = db.batch();
       _createDraftsTable(batch);
       await batch.commit(noResult: true);
+    }
+    // v5 (Sprint 4): contribuciones de "Buy Me a Coffee". Solo agrega una
+    // tabla nueva: no toca los datos existentes.
+    if (oldVersion < 5) {
+      await db.execute(coffeeContributionsTable);
+      await db.execute(coffeeContributionsIndex);
     }
   }
 

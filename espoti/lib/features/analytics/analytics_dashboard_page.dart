@@ -134,12 +134,13 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
                 padding: EdgeInsets.symmetric(vertical: AppDimensions.paddingL),
                 child: Divider(color: AppColors.mauve30),
               ),
-<<<<<<< ours
               RecommendationLatencyContent(
                   data: _viewModel.recommendationLatency),
-=======
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppDimensions.paddingL),
+                child: Divider(color: AppColors.mauve30),
+              ),
               CoffeeContributionsContent(viewModel: _coffee),
->>>>>>> theirs
               const SizedBox(height: AppDimensions.paddingL),
             ],
           ),
