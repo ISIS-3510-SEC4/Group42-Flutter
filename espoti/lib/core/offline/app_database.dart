@@ -25,7 +25,7 @@ class AppDatabase {
   static final AppDatabase instance = AppDatabase._();
 
   static const String _dbName = 'espoti_local.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
 
   Database? _db;
   bool _initFailed = false;
@@ -150,8 +150,35 @@ class AppDatabase {
       )
     ''');
 
+    // 6. Buy Me a Coffee contributions (Sprint 4, v4)
+    batch.execute(coffeeContributionsTable);
+    batch.execute(coffeeContributionsIndex);
+
     await batch.commit(noResult: true);
   }
+
+  /// Sprint 4 · Local Storage: contributions of "Buy Me a Coffee", so an
+  /// in-progress payment survives closing the app and its status can be
+  /// re-checked when connectivity returns. See CoffeeLocalStore.
+  static const String coffeeContributionsTable = '''
+      CREATE TABLE IF NOT EXISTS coffee_contributions (
+        id TEXT PRIMARY KEY,
+        userId TEXT NOT NULL,
+        amountCop INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        status TEXT NOT NULL,
+        statusSource TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        transactionId TEXT,
+        createdAt INTEGER NOT NULL,
+        updatedAt INTEGER NOT NULL,
+        confirmedAt INTEGER,
+        lastCheckedAt INTEGER,
+        lastError TEXT
+      )
+    ''';
+  static const String coffeeContributionsIndex =
+      'CREATE INDEX IF NOT EXISTS idx_coffee_user ON coffee_contributions(userId, createdAt DESC)';
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     // v2: invitees with e-mail and invitation status (JSON list).
@@ -161,6 +188,12 @@ class AppDatabase {
     // v3: lugares candidatos de la votación (lista JSON).
     if (oldVersion < 3) {
       await db.execute('ALTER TABLE meetings ADD COLUMN candidates TEXT');
+    }
+    // v4 (Sprint 4): contribuciones de "Buy Me a Coffee". Solo agrega una
+    // tabla nueva: no toca los datos existentes.
+    if (oldVersion < 4) {
+      await db.execute(coffeeContributionsTable);
+      await db.execute(coffeeContributionsIndex);
     }
   }
 
