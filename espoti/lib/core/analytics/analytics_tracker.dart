@@ -30,7 +30,7 @@ class RecommendationReviewTracker {
   int get viewedCount => _viewedPlaceIds.length;
 
   /// Starts a new review: a fresh list was shown to the user.
-  void displayed({required int resultCount, String? meetingId}) {
+  void displayed({required int resultCount, String? meetingId, int? durationMs}) {
     _requestId = const Uuid().v4();
     _viewedPlaceIds.clear();
     final userId = _currentUserId();
@@ -40,6 +40,7 @@ class RecommendationReviewTracker {
       requestId: _requestId,
       resultCount: resultCount,
       meetingId: meetingId,
+      durationMs: durationMs,
     ));
   }
 
