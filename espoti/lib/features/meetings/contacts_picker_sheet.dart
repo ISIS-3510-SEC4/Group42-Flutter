@@ -131,6 +131,7 @@ class _ContactsPickerSheetState extends State<_ContactsPickerSheet> {
               TextField(
                 onChanged: (v) => setState(() => _query = v),
                 maxLength: InputLimits.contactSearch,
+                inputFormatters: [InputLimits.noEmoji],
                 decoration: InputDecoration(
                   hintText: 'Search',
                   counterText: '',

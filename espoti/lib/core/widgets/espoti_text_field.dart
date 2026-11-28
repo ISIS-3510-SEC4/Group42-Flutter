@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
+import '../constants/input_limits.dart';
 import '../constants/app_dimensions.dart';
 
 /// Reusable labeled text field matching the soft, rounded, filled inputs
@@ -72,7 +73,7 @@ class EspotiTextField extends StatelessWidget {
               readOnly: readOnly,
               onTap: onTap,
               maxLength: maxLength,
-              inputFormatters: inputFormatters,
+              inputFormatters: [InputLimits.noEmoji, ...?inputFormatters],
               onSubmitted: onSubmitted,
               textInputAction: textInputAction,
               buildCounter: (maxLength != null && (showCounter || atLimit))
