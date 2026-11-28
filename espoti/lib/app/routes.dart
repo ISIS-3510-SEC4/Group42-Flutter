@@ -17,6 +17,7 @@ import '../features/analytics/meeting_planning_time_page.dart';
 import '../features/meetings/meeting_voting_page.dart';
 import '../features/meetings/pending_votes_page.dart';
 import '../features/motion/motion_sensor_page.dart';
+import '../features/coffee/buy_me_a_coffee_page.dart';
 import 'auth_guard.dart';
 
 class AppRoutes {
@@ -48,6 +49,8 @@ class AppRoutes {
   static const String pendingVotes = '/pending-votes';
   static const String meetingVoting = '/meeting-voting';
   static const String motionSensor = '/motion-sensor';
+  /// Sprint 4: contribuciones voluntarias (Buy Me a Coffee).
+  static const String buyMeACoffee = '/buy-me-a-coffee';
 
   /// Routes reachable without a session. Every other route is wrapped in
   /// [AuthGuard] and redirects to [welcome] when there is no Firebase user.
@@ -85,5 +88,6 @@ class AppRoutes {
         pendingVotes: (context) => const PendingVotesPage(),
         meetingVoting: (context) => const MeetingVotingPage(),
         motionSensor: (context) => const MotionSensorPage(),
+        buyMeACoffee: (context) => const BuyMeACoffeePage(),
       };
 }
