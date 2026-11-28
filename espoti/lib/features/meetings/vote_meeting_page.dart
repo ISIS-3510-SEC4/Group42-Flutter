@@ -54,6 +54,8 @@ class _VoteMeetingPageState extends State<VoteMeetingPage> {
   int _selectedIndex = 0;
   final _recommendationsService = NearbyRecommendationsService();
   final _reviewTracker = RecommendationReviewTracker();
+  // Mide cuánto tarda en calcularse y mostrarse la lista (BQ tipo 1).
+  final _loadTimer = Stopwatch();
   final _acceptanceTracker = RecommendationAcceptanceTracker.instance;
   final _weatherService = WeatherService();
   WeatherForecast? _forecast;
@@ -190,6 +192,9 @@ class _VoteMeetingPageState extends State<VoteMeetingPage> {
   }
 
   Future<void> _loadRecommendations(LatLng location) async {
+    _loadTimer
+      ..reset()
+      ..start();
     setState(() {
       _isLoadingRecommendations = true;
       _recommendationsError = null;
@@ -253,8 +258,16 @@ class _VoteMeetingPageState extends State<VoteMeetingPage> {
       ];
       _selectedIndex = 0;
     });
-    _reviewTracker.displayed(
-        resultCount: _recommendations.length, meetingId: _meetingId);
+    // BQ tipo 1: tiempo desde que empezó la carga hasta que la lista quedó
+    // dibujada en pantalla (después del frame que la muestra).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadTimer.stop();
+      _reviewTracker.displayed(
+        resultCount: _recommendations.length,
+        meetingId: _meetingId,
+        durationMs: _loadTimer.elapsedMilliseconds,
+      );
+    });
   }
 
   /// Salir del paso 2 por la barra inferior o el menú cuenta como abandono

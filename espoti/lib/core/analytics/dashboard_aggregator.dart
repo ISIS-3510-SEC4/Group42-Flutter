@@ -16,6 +16,7 @@ const List<String> dashboardEventTypes = [
   'PLANNING_FLOW_ABANDONED',
   'PLANNING_FLOW_COMPLETED',
   'MEETING_CREATED',
+  'RECOMMENDATION_DISPLAYED',
 ];
 
 const List<String> planningSteps = ['details', 'vote', 'result'];
@@ -33,6 +34,7 @@ const List<String> timeWindows = [
 Map<String, dynamic> aggregateDashboard(List<Map<String, dynamic>> events) => {
       'planningAbandonment': aggregatePlanningAbandonment(events),
       'meetingPeakWindows': aggregateMeetingPeakWindows(events),
+      'recommendationLatency': aggregateRecommendationLatency(events),
       'eventCount': events.length,
     };
 
@@ -343,5 +345,57 @@ Map<String, dynamic> aggregateMeetingPeakWindows(
           'peakScheduledWindow': peakOf(entry.value['scheduledByWindow']),
         },
     },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// BQ tipo 1 (VV4): ¿cuánto tarda en promedio la app en calcular y mostrar una
+// recomendación de punto de encuentro?
+// ---------------------------------------------------------------------------
+
+/// Límites superiores (ms) de los rangos de la distribución.
+const List<int> latencyBucketsMs = [500, 1000, 2000, 5000];
+
+/// Usa los RECOMMENDATION_DISPLAYED que traen `durationMs` (desde que empieza
+/// la carga en la pantalla de votación hasta que la lista se dibuja). Los de
+/// sprints anteriores no lo traen y se ignoran.
+Map<String, dynamic> aggregateRecommendationLatency(
+    List<Map<String, dynamic>> events) {
+  final durations = <int>[];
+  for (final e in events) {
+    if (e['eventType'] != 'RECOMMENDATION_DISPLAYED') continue;
+    final ms = _int(e['durationMs']);
+    if (ms != null && ms >= 0) durations.add(ms);
+  }
+  durations.sort();
+  final count = durations.length;
+  int? percentile(double p) =>
+      count == 0 ? null : durations[((count - 1) * p).round()];
+
+  // Cuántas cargas cayeron en cada rango: < 0.5 s, 0.5–1 s, 1–2 s, 2–5 s, > 5 s.
+  final counts = List<int>.filled(latencyBucketsMs.length + 1, 0);
+  for (final ms in durations) {
+    final index = latencyBucketsMs.indexWhere((limit) => ms < limit);
+    counts[index == -1 ? latencyBucketsMs.length : index]++;
+  }
+  String seconds(int ms) => '${ms / 1000} s';
+  final labels = [
+    '< ${seconds(latencyBucketsMs.first)}',
+    for (var i = 1; i < latencyBucketsMs.length; i++)
+      '${seconds(latencyBucketsMs[i - 1])} – ${seconds(latencyBucketsMs[i])}',
+    '> ${seconds(latencyBucketsMs.last)}',
+  ];
+
+  return {
+    'sampleCount': count,
+    'averageMs':
+        count == 0 ? null : durations.reduce((a, b) => a + b) / count,
+    'medianMs': percentile(0.5),
+    'p90Ms': percentile(0.9),
+    'maxMs': count == 0 ? null : durations.last,
+    'buckets': [
+      for (var i = 0; i < labels.length; i++)
+        {'label': labels[i], 'count': counts[i]},
+    ],
   };
 }

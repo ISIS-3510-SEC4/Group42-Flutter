@@ -39,16 +39,19 @@ class AnalyticsEventFactory {
     );
   }
 
+  /// [durationMs]: time to calculate and display the list (BQ type 1).
   AnalyticsEvent recommendationDisplayed(
     String userId, {
     required String requestId,
     required int resultCount,
     String? meetingId,
+    int? durationMs,
   }) =>
       _create(
         AnalyticsEventType.recommendationDisplayed,
         userId,
         meetingId: meetingId,
+        durationMs: durationMs,
         metadata: {'requestId': requestId, 'resultCount': resultCount},
       );
 

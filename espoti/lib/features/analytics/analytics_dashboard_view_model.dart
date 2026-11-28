@@ -28,6 +28,7 @@ class AnalyticsDashboardViewModel extends ChangeNotifier {
   DashboardStatus _status = DashboardStatus.loading;
   Map<String, dynamic> _planning = const {};
   Map<String, dynamic> _peaks = const {};
+  Map<String, dynamic> _latency = const {};
   int _eventCount = 0;
   DateTime? _updatedAt;
   bool _fromCache = false;
@@ -40,6 +41,7 @@ class AnalyticsDashboardViewModel extends ChangeNotifier {
   DashboardStatus get status => _status;
   Map<String, dynamic> get planningAbandonment => _planning;
   Map<String, dynamic> get meetingPeakWindows => _peaks;
+  Map<String, dynamic> get recommendationLatency => _latency;
   int get eventCount => _eventCount;
   DateTime? get updatedAt => _updatedAt;
 
@@ -88,6 +90,8 @@ class AnalyticsDashboardViewModel extends ChangeNotifier {
     if (_disposed || generation != _generation) return;
     _planning = Map<String, dynamic>.from(result['planningAbandonment'] as Map);
     _peaks = Map<String, dynamic>.from(result['meetingPeakWindows'] as Map);
+    _latency =
+        Map<String, dynamic>.from(result['recommendationLatency'] as Map);
     _eventCount = result['eventCount'] as int;
     _fromCache = snap.metadata.isFromCache;
     _updatedAt = DateTime.now();
