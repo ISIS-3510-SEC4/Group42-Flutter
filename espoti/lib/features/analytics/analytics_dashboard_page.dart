@@ -7,11 +7,13 @@ import 'analytics_dashboard_view_model.dart';
 import 'analytics_dashboard_widgets.dart';
 import 'meeting_peak_windows_page.dart';
 import 'planning_abandonment_page.dart';
+import 'recommendation_latency_page.dart';
 
-/// Tablero único de analítica: las dos BQ en una sola pantalla.
+/// Tablero único de analítica: las BQ en una sola pantalla.
 ///
 ///  - BQ de abandono (VV2): ¿en qué paso se abandona la planificación?
 ///  - BQ tipo 4 (VV3): días y franjas pico por medio de transporte.
+///  - BQ tipo 1 (VV4): tiempo para calcular y mostrar una recomendación.
 ///
 /// Todo sale de una sola base de datos (Firestore, `analytics_events`) y se
 /// calcula en la app en tiempo real ([AnalyticsDashboardViewModel]); también
@@ -91,6 +93,12 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
                 child: Divider(color: AppColors.mauve30),
               ),
               MeetingPeakWindowsContent(data: _viewModel.meetingPeakWindows),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppDimensions.paddingL),
+                child: Divider(color: AppColors.mauve30),
+              ),
+              RecommendationLatencyContent(
+                  data: _viewModel.recommendationLatency),
               const SizedBox(height: AppDimensions.paddingL),
             ],
           ),
