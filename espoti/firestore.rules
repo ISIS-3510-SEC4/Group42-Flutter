@@ -176,6 +176,37 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // Sprint 4 · Buy Me a Coffee. La app crea la contribución (CREATED) y
+    // puede cancelarla; el resultado del pago (APPROVED, DECLINED, VOIDED,
+    // ERROR) solo lo escribe el backend (functions/, Admin SDK, que ignora
+    // estas reglas) después de verificar la transacción con Wompi.
+    // Montos: 2.000 a 200.000 COP (en centavos). Sin datos de tarjeta.
+    match /coffee_contributions/{contributionId} {
+      // `resource == null`: el outbox lee el documento en una transacción
+      // antes de crearlo.
+      allow get: if signedIn()
+        && (resource == null || resource.data.userId == request.auth.uid);
+      allow list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.id == contributionId
+        && request.resource.data.status == 'CREATED'
+        && request.resource.data.currency == 'COP'
+        && request.resource.data.amountInCents is int
+        && request.resource.data.amountInCents >= 200000
+        && request.resource.data.amountInCents <= 20000000
+        && !('transactionId' in request.resource.data)
+        && !('verifiedAt' in request.resource.data);
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status in ['CREATED', 'CHECKOUT_OPENED']
+        && request.resource.data.status == 'CANCELLED'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'cancelledAtClient', 'clientUpdatedAt', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
     // Aggregates written by the scripts in analytics/ (admin SDK, which
     // bypasses these rules). Read-only for signed-in users, limited to the
     // dashboards of the Flutter app listed here.

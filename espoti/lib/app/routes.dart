@@ -18,6 +18,7 @@ import '../features/meetings/meeting_notes_page.dart';
 import '../features/meetings/meeting_voting_page.dart';
 import '../features/meetings/pending_votes_page.dart';
 import '../features/motion/motion_sensor_page.dart';
+import '../features/coffee/buy_me_a_coffee_page.dart';
 import '../features/drafts/my_drafts_page.dart';
 import '../features/stats/my_stats_page.dart';
 import '../features/analytics/feature_usage_page.dart';
@@ -53,6 +54,8 @@ class AppRoutes {
   static const String meetingVoting = '/meeting-voting';
   static const String meetingNotes = '/meeting-notes';
   static const String motionSensor = '/motion-sensor';
+  /// Sprint 4: contribuciones voluntarias (Buy Me a Coffee).
+  static const String buyMeACoffee = '/buy-me-a-coffee';
   static const String myDrafts = '/my-drafts';
   static const String myStats = '/my-stats';
   static const String featureUsage = '/analytics-feature-usage';
@@ -94,6 +97,7 @@ class AppRoutes {
         meetingVoting: (context) => const MeetingVotingPage(),
         meetingNotes: (context) => const MeetingNotesPage(),
         motionSensor: (context) => const MotionSensorPage(),
+        buyMeACoffee: (context) => const BuyMeACoffeePage(),
         myDrafts: (context) => const MyDraftsPage(),
         myStats: (context) => const MyStatsPage(),
         featureUsage: (context) => const FeatureUsagePage(),

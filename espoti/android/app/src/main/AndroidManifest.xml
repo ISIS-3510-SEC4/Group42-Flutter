@@ -46,6 +46,10 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Sprint 4 · Buy Me a Coffee: open the Wompi checkout (https) in the browser. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
         <!-- Add to calendar (add_2_calendar): calendar apps that accept new events. -->
         <intent>
             <action android:name="android.intent.action.INSERT"/>

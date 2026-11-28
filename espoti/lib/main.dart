@@ -15,6 +15,7 @@ import 'core/offline/sync_service.dart';
 import 'core/services/analytics_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/user_service.dart';
+import 'features/coffee/coffee_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,10 @@ void main() async {
   // Planning funnel (VV2): an attempt left open when the app was closed is
   // recorded as abandoned at its last step. Runs after the outbox is loaded.
   unawaited(AnalyticsService().recoverInterruptedAttempt());
+
+  // Buy Me a Coffee (Sprint 4): re-check contributions left pending (app
+  // closed while paying) now and whenever the connection returns.
+  CoffeeRepository.instance.startRecovery();
 
   final initialRoute =
       AuthService().isAuthenticated ? AppRoutes.home : AppRoutes.welcome;

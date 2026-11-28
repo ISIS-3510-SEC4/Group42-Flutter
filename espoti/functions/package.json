@@ -1,0 +1,14 @@
+{
+  "name": "espoti-functions",
+  "private": true,
+  "description": "Sprint 4 · Buy Me a Coffee: signed Wompi checkout + verified webhook. Not deployed.",
+  "main": "index.js",
+  "engines": { "node": "20" },
+  "scripts": {
+    "test": "node --test test/wompi.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}
