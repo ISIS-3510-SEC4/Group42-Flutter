@@ -5,6 +5,7 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/widgets/espoti_top_bar.dart';
 import 'analytics_dashboard_view_model.dart';
 import 'analytics_dashboard_widgets.dart';
+import 'platform_scope_selector.dart';
 import 'meeting_peak_windows_page.dart';
 import 'planning_abandonment_page.dart';
 import 'recommendation_latency_page.dart';
@@ -74,10 +75,25 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
         return const Center(
             child: CircularProgressIndicator(color: AppColors.primaryBrown));
       case DashboardStatus.error:
-        return DashboardMessage(
-          icon: Icons.error_outline,
-          message: _viewModel.error ?? 'Error',
-          onRetry: _viewModel.retry,
+        // El selector sigue visible: si falla una plataforma (p. ej. reglas
+        // sin KOTLIN publicadas) se puede volver a "Flutter".
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppDimensions.paddingL),
+              child: PlatformScopeSelector(
+                value: _viewModel.scope,
+                onChanged: _viewModel.setScope,
+              ),
+            ),
+            Expanded(
+              child: DashboardMessage(
+                icon: Icons.error_outline,
+                message: _viewModel.error ?? 'Error',
+                onRetry: _viewModel.retry,
+              ),
+            ),
+          ],
         );
       case DashboardStatus.ready:
         return RefreshIndicator(
@@ -86,6 +102,12 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
             padding: const EdgeInsets.all(AppDimensions.paddingL),
             children: [
               _LiveHeader(viewModel: _viewModel),
+              const SizedBox(height: AppDimensions.paddingS),
+              PlatformScopeSelector(
+                value: _viewModel.scope,
+                onChanged: _viewModel.setScope,
+                counts: _viewModel.eventCountByPlatform,
+              ),
               const SizedBox(height: AppDimensions.paddingL),
               PlanningAbandonmentContent(data: _viewModel.planningAbandonment),
               const Padding(

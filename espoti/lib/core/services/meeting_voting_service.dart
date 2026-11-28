@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/meeting_record.dart';
 import '../../models/meeting_vote.dart';
+import '../compat/firestore_compat.dart';
 import '../offline/connectivity_service.dart';
 import '../offline/local_store.dart';
 import '../offline/pending_operation.dart';
@@ -327,12 +328,18 @@ class MeetingVotingService {
         .where('inviteeEmails', arrayContains: email)
         .get(const GetOptions(source: Source.server))
         .timeout(_timeout);
-    return [
-      for (final doc in query.docs)
-        if (MeetingRecord.tryFromMap(_plain({...doc.data(), 'id': doc.id}))
-            case final record?)
-          record,
-    ];
+    final result = <MeetingRecord>[];
+    for (final doc in query.docs) {
+      // Un documento mal formado (p. ej. de otro cliente) no tumba la lista.
+      try {
+        final record =
+            MeetingRecord.tryFromMap(_plain({...doc.data(), 'id': doc.id}));
+        if (record != null) result.add(record);
+      } catch (e) {
+        debugPrint('Invited meeting ${doc.id} skipped: $e');
+      }
+    }
+    return result;
   }
 
   Future<List<MeetingVote>> _fetchVotes(String meetingId) async {
@@ -377,9 +384,11 @@ class MeetingVotingService {
     return _evaluate(meeting, user, online: online);
   }
 
-  // Timestamps de Firestore -> epoch millis, el formato de MeetingRecord.
-  static Map<String, dynamic> _plain(Map<String, dynamic> data) => data.map(
-      (k, v) => MapEntry(k, v is Timestamp ? v.millisecondsSinceEpoch : v));
+  // Tipos de Firestore -> valores planos (Timestamp anidados -> ms, GeoPoint
+  // -> {lat,lng}), el formato de MeetingRecord. Sprint 4: misma conversión
+  // que MeetingRepository para leer igual las reuniones creadas en Kotlin.
+  static Map<String, dynamic> _plain(Map<String, dynamic> data) =>
+      FirestoreCompat.plain(data);
 
   Future<void> _saveInvitedCache(String uid, List<MeetingRecord> meetings) =>
       LocalStore.instance

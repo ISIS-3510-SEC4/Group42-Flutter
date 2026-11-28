@@ -1,3 +1,4 @@
+import '../core/compat/firestore_compat.dart';
 import 'meeting.dart';
 import 'meeting_vote.dart';
 import 'transit_mode.dart';
@@ -45,8 +46,8 @@ class MeetingInvitee {
     return MeetingInvitee(
       name: name is String ? name : '',
       email: email is String ? email : '',
-      status: map['status'] as String? ?? notSent,
-      contactId: map['contactId'] as String?,
+      status: map['status'] is String ? map['status'] as String : notSent,
+      contactId: map['contactId'] is String ? map['contactId'] as String : null,
     );
   }
 }
@@ -239,26 +240,36 @@ class MeetingRecord {
       };
 
   /// Reads local JSON or a Firestore map whose dates were already converted
-  /// to epoch millis (see MeetingRepository).
+  /// to epoch millis (see MeetingRepository / FirestoreCompat.plain).
+  ///
+  /// Sprint 4 (cross-platform): the same `meetings` collection is written by
+  /// the Kotlin app, so this parser tolerates the *type and format* of each
+  /// field (dates as ms / ISO text / {seconds}, statuses in upper case,
+  /// numbers as text, the meeting point as `{lat,lng}` or
+  /// `{latitude,longitude}`). Field *names* stay the shared contract enforced
+  /// by firestore.rules (`organizerId`, `inviteeEmails`, ...). A document
+  /// without `id` or `organizerId` is still rejected: the rules could not
+  /// authorize it anyway.
   static MeetingRecord? tryFromMap(Map<String, dynamic> map) {
     final id = map['id'];
     final organizerId = map['organizerId'];
-    if (id is! String || organizerId is! String) return null;
+    if (id is! String || id.isEmpty || organizerId is! String) return null;
     final point = map['meetingPoint'];
-    final scheduled = map['scheduledAt'];
+    final scheduled = FirestoreCompat.millis(map['scheduledAt']);
     final names = map['inviteeNames'];
     final inviteesRaw = map['invitees'];
     final candidatesRaw = map['candidates'];
     return MeetingRecord(
       id: id,
       organizerId: organizerId,
-      activity: map['activity'] as String? ?? '',
-      dayLabel: map['dayLabel'] as String? ?? '',
-      timeLabel: map['timeLabel'] as String? ?? '',
-      scheduledAt:
-          scheduled is int ? DateTime.fromMillisecondsSinceEpoch(scheduled) : null,
+      activity: _text(map['activity']) ?? '',
+      dayLabel: _text(map['dayLabel']) ?? '',
+      timeLabel: _text(map['timeLabel']) ?? '',
+      scheduledAt: scheduled == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(scheduled),
       transitMode: TransitMode.fromWire(map['transitMode']),
-      budgetPerPerson: (map['budgetPerPerson'] as num?)?.toInt(),
+      budgetPerPerson: FirestoreCompat.toInt(map['budgetPerPerson']),
       inviteeNames:
           names is List ? names.map((e) => e.toString()).toList() : const [],
       invitees: inviteesRaw is List
@@ -267,19 +278,45 @@ class MeetingRecord {
               .whereType<MeetingInvitee>()
               .toList()
           : const [],
-      pointLat: point is Map ? (point['lat'] as num?)?.toDouble() : null,
-      pointLng: point is Map ? (point['lng'] as num?)?.toDouble() : null,
-      placeName: map['placeName'] as String?,
-      placeCategory: map['placeCategory'] as String?,
+      pointLat: point is Map
+          ? FirestoreCompat.toDouble(point['lat'] ?? point['latitude'])
+          : null,
+      pointLng: point is Map
+          ? FirestoreCompat.toDouble(point['lng'] ?? point['longitude'])
+          : null,
+      placeName: _text(map['placeName']),
+      placeCategory: _text(map['placeCategory']),
       candidates: candidatesRaw is List
           ? candidatesRaw
               .map(MeetingCandidate.tryFromMap)
               .whereType<MeetingCandidate>()
               .toList()
           : const [],
-      status: map['status'] as String? ?? planning,
-      createdAtClient: (map['createdAtClient'] as num?)?.toInt() ?? 0,
-      updatedAtClient: (map['clientUpdatedAt'] as num?)?.toInt() ?? 0,
+      status: normalizeStatus(map['status']),
+      // Documents written without the client fields (e.g. by another app)
+      // fall back to the server timestamps.
+      createdAtClient: FirestoreCompat.toInt(map['createdAtClient']) ??
+          FirestoreCompat.millis(map['createdAt']) ??
+          0,
+      updatedAtClient: FirestoreCompat.toInt(map['clientUpdatedAt']) ??
+          FirestoreCompat.millis(map['updatedAt']) ??
+          0,
     );
+  }
+
+  static String? _text(Object? value) => value is String ? value : null;
+
+  /// Maps the stored status to the values used by this app. Unknown values
+  /// are kept (normalized) so they are not silently turned into `planning`.
+  static String normalizeStatus(Object? raw) {
+    final value = FirestoreCompat.normalizeEnum(raw);
+    switch (value) {
+      case '':
+        return planning;
+      case 'cancelled':
+        return canceled;
+      default:
+        return value;
+    }
   }
 }

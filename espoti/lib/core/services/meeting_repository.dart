@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../models/meeting_record.dart';
 import '../cache/timed_cache.dart';
+import '../compat/firestore_compat.dart';
 import '../offline/connectivity_service.dart';
 import '../offline/local_store.dart';
 import '../offline/pending_operation.dart';
@@ -176,12 +177,24 @@ class MeetingRepository {
         .get(const GetOptions(source: Source.server));
     final result = <String, MeetingRecord>{};
     for (final doc in query.docs) {
-      final map = <String, dynamic>{
-        ...doc.data().map((k, v) => MapEntry(k, v is Timestamp ? v.millisecondsSinceEpoch : v)),
-        'id': doc.id,
-      };
-      final record = MeetingRecord.tryFromMap(map);
-      if (record != null) result[record.id] = record;
+      // Sprint 4 (cross-platform): nested Timestamps and GeoPoints are also
+      // converted, and one malformed document (e.g. written by another
+      // client with an unexpected type) is skipped instead of failing the
+      // whole list and leaving the user with stale data.
+      try {
+        final map = <String, dynamic>{
+          ...FirestoreCompat.plain(doc.data()),
+          'id': doc.id,
+        };
+        final record = MeetingRecord.tryFromMap(map);
+        if (record != null) {
+          result[record.id] = record;
+        } else {
+          debugPrint('Meeting ${doc.id} skipped: missing id/organizerId');
+        }
+      } catch (e) {
+        debugPrint('Meeting ${doc.id} skipped: $e');
+      }
     }
     return result;
   }

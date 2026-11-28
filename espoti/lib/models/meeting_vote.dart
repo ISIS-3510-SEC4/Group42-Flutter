@@ -1,4 +1,5 @@
 import 'meeting_record.dart';
+import '../core/compat/firestore_compat.dart';
 
 /// Lugar candidato de una reunión con votación.
 ///
@@ -37,9 +38,9 @@ class MeetingCandidate {
     return MeetingCandidate(
       key: key,
       name: name,
-      category: map['category'] as String? ?? '',
-      lat: (map['lat'] as num?)?.toDouble() ?? 0,
-      lng: (map['lng'] as num?)?.toDouble() ?? 0,
+      category: map['category'] is String ? map['category'] as String : '',
+      lat: FirestoreCompat.toDouble(map['lat']) ?? 0,
+      lng: FirestoreCompat.toDouble(map['lng']) ?? 0,
     );
   }
 }
@@ -82,10 +83,15 @@ class MeetingVote {
     if (uid is! String || key is! String) return null;
     return MeetingVote(
       voterUid: uid,
-      email: (map['email'] as String? ?? '').trim().toLowerCase(),
+      email: (map['email'] is String ? map['email'] as String : '')
+          .trim()
+          .toLowerCase(),
       candidateKey: key,
-      candidateName: map['candidateName'] as String? ?? '',
-      votedAt: (map['votedAt'] as num?)?.toInt() ?? 0,
+      candidateName:
+          map['candidateName'] is String ? map['candidateName'] as String : '',
+      // Sprint 4: votedAt may be ms (Flutter) or a Timestamp / ISO text
+      // (another client); a Timestamp used to throw here.
+      votedAt: FirestoreCompat.millis(map['votedAt']) ?? 0,
     );
   }
 }
