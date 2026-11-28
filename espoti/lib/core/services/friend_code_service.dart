@@ -34,6 +34,37 @@ class FriendCodeService {
   String? lastError;
 
   static const String collection = 'user_codes';
+
+  /// Campos de `users` donde puede estar el código de amigo, en orden de
+  /// prioridad. `code` es el que escribe Flutter (AppUser.toJson).
+  /// `friendCode` es una HIPÓTESIS sobre la app Kotlin: confirmar con
+  /// `node analytics/inspect_shared_schema.js` y ajustar esta lista (y la del
+  /// script publish_user_codes.js) con el nombre real.
+  static const List<String> userCodeFields = ['code', 'friendCode'];
+
+  /// Datos públicos de un perfil de `users/{docId}`, tolerando los nombres de
+  /// campo de las dos apps. Solo uid, nombre y foto.
+  @visibleForTesting
+  static Map<String, dynamic> publicProfile(
+      String docId, Map<String, dynamic> data) {
+    String? text(List<String> keys) {
+      for (final key in keys) {
+        final value = data[key];
+        if (value is String && value.trim().isNotEmpty) return value.trim();
+      }
+      return null;
+    }
+
+    final first = text(['firstName']);
+    final last = text(['lastName']);
+    final joined = [first, last].whereType<String>().join(' ').trim();
+    return {
+      'uid': text(['firebaseUid', 'uid']) ?? docId,
+      'name': text(['name', 'displayName', 'fullName']) ??
+          (joined.isEmpty ? '' : joined),
+      'avatarUrl': text(['avatarUrl', 'photoUrl', 'photoURL']) ?? '',
+    };
+  }
   static const Duration _timeout = Duration(seconds: 10);
 
   FirebaseFirestore get _db => FirebaseFirestore.instance;
@@ -137,14 +168,14 @@ class FriendCodeService {
       // `code`; si las reglas no permiten leer perfiles ajenos, se ignora.
       if (!snap.exists || data == null) data = await _findInUsers(code);
       if (data == null) return null;
-      final uid = data['uid'] as String?;
-      if (uid == null) return null;
+      final uid = data['uid'] is String ? data['uid'] as String : null;
+      if (uid == null || uid.isEmpty) return null;
       if (uid == me.uid) {
         throw const FriendCodeException('That is your own code.');
       }
       return Friend(
-        name: data['name'] as String? ?? '',
-        photoUrl: data['avatarUrl'] as String? ?? '',
+        name: data['name'] is String ? data['name'] as String : '',
+        photoUrl: data['avatarUrl'] is String ? data['avatarUrl'] as String : '',
         uid: uid,
         code: code,
       );
@@ -164,27 +195,48 @@ class FriendCodeService {
 }
 
 extension on FriendCodeService {
+  /// Respaldo cuando el código no está en `user_codes`.
+  ///
+  /// Sprint 4 (búsqueda cross-platform): antes solo se buscaba
+  /// `users.code == CODIGO` y se leían `firebaseUid`, `name` y `avatarUrl`
+  /// con casts estrictos, así que un perfil creado por la app Kotlin (código
+  /// en otro campo o en minúsculas, foto en `photoUrl`...) nunca aparecía.
+  /// Ahora:
+  ///  - se prueban los campos de [FriendCodeService.userCodeFields] en orden
+  ///    (una consulta por campo, solo si la anterior no encontró nada);
+  ///  - cada consulta usa `whereIn` con el código normalizado y su versión en
+  ///    minúsculas, porque la igualdad en Firestore distingue mayúsculas;
+  ///  - los datos públicos se leen de varios nombres posibles.
+  ///
+  /// Privacidad: solo se devuelven uid, nombre y foto (nunca correo ni
+  /// teléfono). Esta lectura de `users` depende de que las reglas la
+  /// permitan; con las reglas definitivas (cada usuario lee solo su perfil)
+  /// falla con permission-denied y se ignora. La vía segura y permanente es
+  /// el directorio `user_codes` (ver analytics/publish_user_codes.js y la guía
+  /// KOTLIN_REQUIRED_CHANGES.md).
   Future<Map<String, dynamic>?> _findInUsers(String code) async {
-    try {
-      final query = await _db
-          .collection('users')
-          .where('code', isEqualTo: code)
-          .limit(1)
-          .get(const GetOptions(source: Source.server))
-          .timeout(FriendCodeService._timeout);
-      if (query.docs.isEmpty) return null;
-      final doc = query.docs.first;
-      final data = doc.data();
-      // Solo se usan los datos públicos (nombre y foto), nunca correo o teléfono.
-      return {
-        'uid': data['firebaseUid'] as String? ?? doc.id,
-        'name': data['name'] as String? ?? '',
-        'avatarUrl': data['avatarUrl'] as String? ?? '',
-      };
-    } catch (e) {
-      debugPrint('Fallback search in users not available: $e');
-      return null;
+    final variants = <String>{code, code.toLowerCase()}.toList();
+    for (final field in FriendCodeService.userCodeFields) {
+      try {
+        final query = await _db
+            .collection('users')
+            .where(field, whereIn: variants)
+            .limit(1)
+            .get(const GetOptions(source: Source.server))
+            .timeout(FriendCodeService._timeout);
+        if (query.docs.isEmpty) continue;
+        final doc = query.docs.first;
+        return FriendCodeService.publicProfile(doc.id, doc.data());
+      } on FirebaseException catch (e) {
+        // Sin permiso para listar perfiles: no tiene sentido probar otro campo.
+        debugPrint('Fallback search in users ($field) not available: ${e.code}');
+        if (e.code == 'permission-denied') return null;
+      } catch (e) {
+        debugPrint('Fallback search in users ($field) failed: $e');
+        return null;
+      }
     }
+    return null;
   }
 }
 

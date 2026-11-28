@@ -148,9 +148,12 @@ service cloud.firestore {
       // antes de crearlo (para no duplicar); solo el propio o uno que no existe.
       allow get: if signedIn()
         && (resource == null || resource.data.userId == request.auth.uid);
-      // El tablero de analítica de la app lee los eventos de Flutter en
-      // tiempo real (la consulta filtra platform == 'FLUTTER').
-      allow list: if signedIn() && resource.data.platform == 'FLUTTER';
+      // El tablero de analítica de la app lee los eventos en tiempo real.
+      // Sprint 4 (búsqueda cross-platform): también los de Kotlin; la app
+      // hace una consulta por plataforma (platform == 'FLUTTER' o 'KOTLIN'),
+      // que esta condición puede comprobar.
+      allow list: if signedIn()
+        && resource.data.platform in ['FLUTTER', 'KOTLIN'];
       // The planning-time chart reads only the signed-in user's history.
       allow list: if signedIn()
         && resource.data.userId == request.auth.uid;

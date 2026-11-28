@@ -14,6 +14,19 @@ initializeApp({
   projectId: "moviles-9132d"
 });
 
+// Sprint 4 (cross-platform): campos de users donde puede estar el código.
+// `code` lo escribe Flutter; `friendCode` es una HIPÓTESIS sobre Kotlin
+// (confírmala con `node analytics/inspect_shared_schema.js`). Debe coincidir
+// con FriendCodeService.userCodeFields en la app.
+const CODE_FIELDS = ["code", "friendCode"];
+
+function firstText(data, keys) {
+  for (const key of keys) {
+    if (typeof data[key] === "string" && data[key].trim()) return data[key].trim();
+  }
+  return "";
+}
+
 function normalize(code) {
   return String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
@@ -27,8 +40,8 @@ async function main() {
 
   for (const doc of users.docs) {
     const data = doc.data();
-    const uid = data.firebaseUid || doc.id;
-    const code = normalize(data.code);
+    const uid = firstText(data, ["firebaseUid", "uid"]) || doc.id;
+    const code = normalize(firstText(data, CODE_FIELDS));
     if (!code) {
       skipped++;
       continue;
@@ -42,8 +55,9 @@ async function main() {
     await ref.set({
       uid,
       code,
-      name: data.name || "",
-      avatarUrl: data.avatarUrl || "",
+      name: firstText(data, ["name", "displayName", "fullName"]) ||
+        [firstText(data, ["firstName"]), firstText(data, ["lastName"])].join(" ").trim(),
+      avatarUrl: firstText(data, ["avatarUrl", "photoUrl", "photoURL"]),
       updatedAt: FieldValue.serverTimestamp()
     });
     published++;
