@@ -98,6 +98,20 @@ class AnalyticsEventFactory {
         metadata: {'fallbacks': fallbacks},
       );
 
+  /// Business question type 3: a core feature was used (e.g. CALENDAR, STATS).
+  AnalyticsEvent featureUsed(
+    String userId, {
+    required String feature,
+    String? meetingId,
+    Map<String, Object?> extra = const {},
+  }) =>
+      _create(
+        AnalyticsEventType.featureUsed,
+        userId,
+        meetingId: meetingId,
+        metadata: {...extra, 'feature': feature},
+      );
+
   /// Business question type 4. One event per meeting: the id is derived from
   /// the meeting id, so retries and edits never create a second event.
   AnalyticsEvent meetingCreated(

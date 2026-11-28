@@ -399,3 +399,104 @@ Map<String, dynamic> aggregateRecommendationLatency(
     ],
   };
 }
+
+// ---------------------------------------------------------------------------
+// BQ Type 3: which core functionality is used the least per week?
+// ---------------------------------------------------------------------------
+
+/// Core events already logged by the app, mapped to a feature name.
+/// FEATURE_USED events use their own `metadata.feature`.
+const Map<String, String> coreFeatureByEventType = {
+  'MEETING_CREATED': 'CREATE_MEETING',
+  'RECOMMENDATION_SELECTED': 'VOTE',
+  'RECOMMENDATION_DISPLAYED': 'RECOMMENDATIONS',
+  'FILTER_USED': 'FILTERS',
+};
+
+/// FILTERS is not in this list because the Flutter app does not log it yet
+/// (it would always look like the least used); it still counts if it appears.
+/// Features always shown, even with zero uses (a feature nobody uses is the
+/// answer to the question, so it must not disappear from the ranking).
+const List<String> coreFeatures = [
+  'CREATE_MEETING',
+  'VOTE',
+  'RECOMMENDATIONS',
+  'CALENDAR',
+];
+
+/// ISO-8601 week key, e.g. `2026-W48` (weeks start on Monday, UTC).
+String isoWeekKey(DateTime date) {
+  final d = DateTime.utc(date.year, date.month, date.day);
+  // Thursday of the same ISO week decides the year.
+  final thursday = d.add(Duration(days: 4 - d.weekday));
+  final firstDay = DateTime.utc(thursday.year, 1, 1);
+  final week = (thursday.difference(firstDay).inDays ~/ 7) + 1;
+  return '${thursday.year}-W${week.toString().padLeft(2, '0')}';
+}
+
+DateTime? _eventTime(Object? v) {
+  if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: true);
+  if (v is DateTime) return v.toUtc();
+  if (v is String) return DateTime.tryParse(v)?.toUtc();
+  return null;
+}
+
+/// Counts feature uses per ISO week and returns weekly averages.
+/// Average = total uses / number of weeks with any activity, so features are
+/// compared over the same period. Must be top-level to run with `compute`.
+Map<String, dynamic> aggregateFeatureUsageByWeek(
+    List<Map<String, dynamic>> events) {
+  final byWeek = <String, Map<String, int>>{};
+  final totals = <String, int>{for (final f in coreFeatures) f: 0};
+  var ignored = 0;
+
+  for (final e in events) {
+    final type = e['eventType'];
+    String? feature;
+    if (type == 'FEATURE_USED') {
+      final f = _meta(e)['feature'];
+      feature = f is String && f.trim().isNotEmpty ? f.trim().toUpperCase() : null;
+    } else if (type is String) {
+      feature = coreFeatureByEventType[type];
+      if (feature == null) continue; // not a core usage event
+    }
+    final at = _eventTime(e['timestamp']);
+    if (feature == null || at == null) {
+      ignored++;
+      continue;
+    }
+    final week = byWeek.putIfAbsent(isoWeekKey(at), () => <String, int>{});
+    week[feature] = (week[feature] ?? 0) + 1;
+    totals[feature] = (totals[feature] ?? 0) + 1;
+  }
+
+  final weeks = byWeek.keys.toList()..sort();
+  final weekCount = weeks.length;
+  final averages = <String, double>{
+    for (final entry in totals.entries)
+      entry.key: weekCount == 0 ? 0.0 : entry.value / weekCount,
+  };
+
+  // Least used: lowest weekly average; ties broken by name for stability.
+  String? leastUsed;
+  if (weekCount > 0) {
+    final ranked = averages.entries.toList()
+      ..sort((a, b) {
+        final c = a.value.compareTo(b.value);
+        return c != 0 ? c : a.key.compareTo(b.key);
+      });
+    leastUsed = ranked.first.key;
+  }
+
+  return {
+    'sampleCount': totals.values.fold<int>(0, (a, b) => a + b),
+    'ignoredEvents': ignored,
+    'weekCount': weekCount,
+    'weeks': weeks,
+    'byWeek': {for (final w in weeks) w: byWeek[w]},
+    'totals': totals,
+    'weeklyAverages': averages,
+    'leastUsedFeature': leastUsed,
+    'leastUsedWeeklyAverage': leastUsed == null ? null : averages[leastUsed],
+  };
+}

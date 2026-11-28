@@ -20,6 +20,7 @@ class InputLimits {
   static const int friendCode = 12;
   static const int description = 200;
   static const int contactSearch = 60;
+  static const int meetingNote = 1000;
 
   /// Bloquea emojis en los campos de texto (pictogramas, símbolos, banderas,
   /// tonos de piel y los caracteres que los unen).

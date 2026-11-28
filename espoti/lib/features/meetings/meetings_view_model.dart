@@ -6,6 +6,7 @@ import '../../core/services/meeting_repository.dart';
 import '../../core/services/meeting_voting_service.dart';
 import '../../models/meeting.dart';
 import '../../models/meeting_record.dart';
+import 'meeting_list_index.dart';
 
 /// ViewModel (MVVM) of the user's meetings.
 ///
@@ -50,23 +51,12 @@ class MeetingsViewModel extends ChangeNotifier {
   /// Meetings of the selected tab.
   List<MeetingRecord> get visibleMeetings => byStatus(_selectedStatus);
 
-  /// Propias + invitadas, sin repetir (si aparece en ambas, gana la propia),
-  /// de la más reciente a la más antigua.
-  List<MeetingRecord> get _meetings {
-    final byId = {for (final m in _invited) m.id: m, for (final m in _own) m.id: m};
-    final list = byId.values.toList()
-      ..sort((a, b) {
-        final at = a.scheduledAt?.millisecondsSinceEpoch ?? a.createdAtClient;
-        final bt = b.scheduledAt?.millisecondsSinceEpoch ?? b.createdAtClient;
-        return bt.compareTo(at);
-      });
-    return list;
-  }
+  /// Merged, sorted and bucketed meetings, rebuilt only when the data changes
+  /// (micro-optimization, see [MeetingListIndex]).
+  final MeetingListIndex _index = MeetingListIndex();
 
-  List<MeetingRecord> byStatus(MeetingStatus status) {
-    final now = _clock();
-    return _meetings.where((m) => m.uiStatus(now) == status).toList();
-  }
+  List<MeetingRecord> byStatus(MeetingStatus status) =>
+      _index.byStatus(status, _clock());
 
   /// El usuario no organiza esta reunión: fue invitado.
   bool isInvited(MeetingRecord meeting) {
@@ -75,15 +65,8 @@ class MeetingsViewModel extends ChangeNotifier {
   }
 
   /// Upcoming meetings, the closest first (Home).
-  List<MeetingRecord> get upcomingSoonestFirst {
-    final list = byStatus(MeetingStatus.upcoming);
-    list.sort((a, b) {
-      final at = a.scheduledAt?.millisecondsSinceEpoch ?? a.createdAtClient;
-      final bt = b.scheduledAt?.millisecondsSinceEpoch ?? b.createdAtClient;
-      return at.compareTo(bt);
-    });
-    return list;
-  }
+  List<MeetingRecord> get upcomingSoonestFirst =>
+      _index.upcomingSoonestFirst(_clock());
 
   bool isPending(String meetingId) => _repository.isPending(meetingId);
 
@@ -95,6 +78,7 @@ class MeetingsViewModel extends ChangeNotifier {
     final voting = MeetingVotingService.instance;
     voting.overview.addListener(_onVotingChange);
     _invited = voting.overview.value.invited;
+    _index.setInvited(_invited);
     load();
     // Trae las invitaciones del servidor (también cierra votaciones listas).
     voting.refresh();
@@ -115,6 +99,7 @@ class MeetingsViewModel extends ChangeNotifier {
 
   void _onVotingChange() {
     _invited = MeetingVotingService.instance.overview.value.invited;
+    _index.setInvited(_invited);
     _notify();
   }
 
@@ -122,6 +107,7 @@ class MeetingsViewModel extends ChangeNotifier {
     try {
       final result = await _repository.myMeetings(forceRefresh: force);
       _own = result.meetings;
+      _index.setOwn(_own);
       _stale = result.stale;
       _error = null;
     } catch (e) {
