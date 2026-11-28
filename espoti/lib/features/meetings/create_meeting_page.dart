@@ -19,6 +19,8 @@ import '../../core/widgets/espoti_text_field.dart';
 import '../../core/widgets/espoti_top_bar.dart';
 import '../../core/widgets/sync_status_banner.dart';
 import '../../models/contact.dart';
+import '../../models/meeting_draft.dart';
+import '../drafts/drafts_repository.dart';
 import '../../models/meeting_record.dart';
 import '../../models/transit_mode.dart';
 import 'contacts_picker_sheet.dart';
@@ -83,6 +85,10 @@ class _CreateMeetingPageState extends State<CreateMeetingPage> {
   List<PlaceSuggestion> _searchResults = const [];
   String? _pointLabel; // de dónde salió el punto (texto para el usuario)
 
+  // Meeting drafts: the draft being edited (null until first save).
+  MeetingDraft? _draft;
+  bool _savingDraft = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -95,11 +101,96 @@ class _CreateMeetingPageState extends State<CreateMeetingPage> {
       _loadingExisting = true;
       _loadForEdit(meetingId);
     } else {
+      final draft = args is Map ? args['draft'] : null;
+      if (draft is MeetingDraft) _applyDraft(draft);
       // Planning funnel (VV2): only creating a new meeting is an attempt.
       // Edit mode is excluded, so it is never counted as started/abandoned.
       AnalyticsService()
         ..meetingPlanningStarted()
         ..stepViewed(MeetingPlanningStep.details);
+    }
+  }
+
+  /// Prefills the form from a saved draft (called before the first build).
+  void _applyDraft(MeetingDraft draft) {
+    _draft = draft;
+    _activityController.text = draft.whatToDo;
+    final date = DateTime.tryParse(draft.date);
+    if (date != null) {
+      _selectedDate = DateTime(date.year, date.month, date.day);
+      _dayController.text = _formatDate(_selectedDate!);
+    }
+    final time = _parseTime(draft.time);
+    if (time != null) {
+      _selectedTime = time;
+      _timeController.text = _formatTime(time);
+    }
+    _transitMode = draft.transitMode;
+    _invitees = draft.invitees;
+    _addressController.text = draft.address;
+    if (draft.hasPoint) {
+      _selectedLocation = LatLng(draft.latitude!, draft.longitude!);
+      _pointLabel = draft.pointLabel ?? 'Point from your draft';
+    }
+  }
+
+  /// Parses "2:05 pm" (the format of [_formatTime]) or "14:05".
+  TimeOfDay? _parseTime(String text) {
+    final m = RegExp(r'^(\d{1,2}):(\d{2})\s*(am|pm)?$', caseSensitive: false)
+        .firstMatch(text.trim());
+    if (m == null) return null;
+    var hour = int.parse(m.group(1)!);
+    final minute = int.parse(m.group(2)!);
+    final period = m.group(3)?.toLowerCase();
+    if (period != null) {
+      if (hour == 12) hour = 0;
+      if (period == 'pm') hour += 12;
+    }
+    if (hour > 23 || minute > 59) return null;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  /// "Save as draft": stores the current form on this device only.
+  Future<void> _saveAsDraft() async {
+    if (_savingDraft) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Log in to save drafts.')));
+      return;
+    }
+    final now = DateTime.now();
+    final previous = _draft;
+    final draft = MeetingDraft(
+      id: previous?.id ?? DraftsRepository.instance.newId(),
+      ownerUid: uid,
+      createdAt: previous?.createdAt ?? now,
+      updatedAt: now,
+      whatToDo: _activityController.text.trim(),
+      date: _dayController.text.trim(),
+      time: _timeController.text.trim(),
+      latitude: _selectedLocation?.latitude,
+      longitude: _selectedLocation?.longitude,
+      transitMode: _transitMode,
+      invitees: _invitees,
+      pointLabel: _pointLabel,
+      address: _addressController.text.trim(),
+      votingDeadlineMillis: previous?.votingDeadlineMillis,
+    );
+    setState(() => _savingDraft = true);
+    try {
+      await DraftsRepository.instance.save(draft);
+      _draft = draft;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Draft saved on this device')));
+    } catch (e) {
+      debugPrint('Draft not saved: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save the draft.')));
+    } finally {
+      if (mounted) setState(() => _savingDraft = false);
     }
   }
 
@@ -476,6 +567,14 @@ class _CreateMeetingPageState extends State<CreateMeetingPage> {
       if (existing == null) {
         // Business question type 4: one event per new meeting.
         await MeetingCreationTracker().meetingCreated(saved);
+        // Created from a draft: remove it and log DRAFT_COMPLETED.
+        final draft = _draft;
+        if (draft != null) {
+          _draft = null;
+          DraftsRepository.instance
+              .complete(draft.id, ownerUid: draft.ownerUid, meetingId: saved.id)
+              .catchError((Object e) => debugPrint('Draft not completed: $e'));
+        }
       }
       _record = saved;
       return saved;
@@ -779,6 +878,25 @@ class _CreateMeetingPageState extends State<CreateMeetingPage> {
                   onPressed: _loadingExisting ? null : _handleSchedule,
                 ),
               ),
+              if (!_isEditMode) ...[
+                const SizedBox(height: AppDimensions.paddingS),
+                Center(
+                  child: OutlinedButton.icon(
+                    onPressed: _savingDraft || _saving ? null : _saveAsDraft,
+                    icon: _savingDraft
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.save_outlined),
+                    label: const Text('Save as draft'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primaryBrown,
+                      side: const BorderSide(color: AppColors.primaryBrown),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppDimensions.paddingXL),
             ],
           ),

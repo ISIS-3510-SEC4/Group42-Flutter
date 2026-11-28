@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/cache/lru_cache.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/input_limits.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/meeting_repository.dart';
+import '../../core/services/meeting_voting_service.dart';
 import '../../core/widgets/espoti_button.dart';
 import '../../core/widgets/espoti_top_bar.dart';
 import '../../models/meeting_record.dart';
@@ -14,6 +16,28 @@ import 'meeting_notes_store.dart';
 /// personal note about one meeting, saved only on this device, so it works
 /// the same with or without connection. Open with
 /// `arguments: {'meetingId': id}`.
+/// Meetings that are not saved on the device (for example, ones the user was
+/// invited to) are read from Firestore, which costs a paid read and a network
+/// round trip every time the notes are opened. This LRU keeps the last 30 of
+/// them (a few KB each) for [_meetingTtl]; after that they are read again,
+/// because other participants can change the place or the status. Without
+/// connection the last copy is used even if it is older.
+final _meetingCache = LruCache<String, (MeetingRecord, DateTime)>(30);
+const _meetingTtl = Duration(minutes: 5);
+
+Future<MeetingRecord?> _loadMeeting(String id) async {
+  final saved = await MeetingRepository.instance.byId(id);
+  if (saved != null) return saved;
+  final cached = _meetingCache.get(id);
+  if (cached != null && DateTime.now().difference(cached.$2) < _meetingTtl) {
+    return cached.$1;
+  }
+  final fetched = await MeetingVotingService.instance.fetchMeeting(id);
+  if (fetched == null) return cached?.$1;
+  _meetingCache.put(id, (fetched, DateTime.now()));
+  return fetched;
+}
+
 class MeetingNotesPage extends StatefulWidget {
   const MeetingNotesPage({super.key});
 
@@ -64,12 +88,12 @@ class _MeetingNotesPageState extends State<MeetingNotesPage> {
       return;
     }
     try {
-      // The note (SQLite) and the meeting (meetings saved on the device) are
+      // The note (SQLite) and the meeting (device, cache or Firestore) are
       // independent, so they load at the same time instead of one after the
       // other.
       final (note, meeting) = await (
         MeetingNotesStore.instance.get(uid, id),
-        MeetingRepository.instance.byId(id),
+        _loadMeeting(id),
       ).wait;
       if (!mounted) return;
       _controller.text = note?.content ?? '';
@@ -241,7 +265,7 @@ class _MeetingNotesPageState extends State<MeetingNotesPage> {
           ),
         ] else
           const Text(
-            "This meeting's details are not saved on this device. Your note still works without connection.",
+            "This meeting's details are not available without connection. Your note still works offline.",
             style: TextStyle(fontSize: 12, color: AppColors.orange),
           ),
         const SizedBox(height: AppDimensions.paddingM),

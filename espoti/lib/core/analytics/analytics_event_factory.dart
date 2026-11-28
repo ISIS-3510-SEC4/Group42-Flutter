@@ -98,6 +98,32 @@ class AnalyticsEventFactory {
         metadata: {'fallbacks': fallbacks},
       );
 
+  /// Meeting drafts: first local save of a draft. Id derived from the draft
+  /// id so it is recorded once.
+  AnalyticsEvent draftCreated(String userId, {required String draftId}) =>
+      _create(
+        AnalyticsEventType.draftCreated,
+        userId,
+        step: 'MEETING_DRAFTS',
+        metadata: {'draftId': draftId},
+        id: 'draft_created_$draftId',
+      );
+
+  /// Meeting drafts: a meeting was created from a draft.
+  AnalyticsEvent draftCompleted(
+    String userId, {
+    required String draftId,
+    required String meetingId,
+  }) =>
+      _create(
+        AnalyticsEventType.draftCompleted,
+        userId,
+        meetingId: meetingId,
+        step: 'MEETING_DRAFTS',
+        metadata: {'draftId': draftId, 'meetingId': meetingId},
+        id: 'draft_completed_$draftId',
+    );
+  
   /// Business question type 3: a core feature was used (e.g. CALENDAR, STATS).
   AnalyticsEvent featureUsed(
     String userId, {
