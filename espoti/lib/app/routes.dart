@@ -18,6 +18,7 @@ import '../features/meetings/meeting_notes_page.dart';
 import '../features/meetings/meeting_voting_page.dart';
 import '../features/meetings/pending_votes_page.dart';
 import '../features/motion/motion_sensor_page.dart';
+import '../features/analytics/feature_usage_page.dart';
 import 'auth_guard.dart';
 
 class AppRoutes {
@@ -50,6 +51,7 @@ class AppRoutes {
   static const String meetingVoting = '/meeting-voting';
   static const String meetingNotes = '/meeting-notes';
   static const String motionSensor = '/motion-sensor';
+  static const String featureUsage = '/analytics-feature-usage';
 
   /// Routes reachable without a session. Every other route is wrapped in
   /// [AuthGuard] and redirects to [welcome] when there is no Firebase user.
@@ -88,5 +90,6 @@ class AppRoutes {
         meetingVoting: (context) => const MeetingVotingPage(),
         meetingNotes: (context) => const MeetingNotesPage(),
         motionSensor: (context) => const MotionSensorPage(),
+        featureUsage: (context) => const FeatureUsagePage(),
       };
 }

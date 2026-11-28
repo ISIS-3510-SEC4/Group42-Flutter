@@ -1,5 +1,8 @@
+import 'package:add_2_calendar/add_2_calendar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../app/routes.dart';
+import '../../core/analytics/feature_usage_logger.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/constants/app_strings.dart';
@@ -71,6 +74,34 @@ class _MeetingDetailPageState extends State<MeetingDetailPage> {
       arguments: {'meetingId': _meetingId},
     );
     _load();
+  }
+
+  /// Opens the device calendar with the meeting prefilled (1 h long).
+  Future<void> _addToCalendar(MeetingRecord meeting) async {
+    final start = meeting.scheduledAt;
+    if (start == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    if (!kIsWeb) {
+      try {
+        opened = await Add2Calendar.addEvent2Cal(Event(
+          title: 'Espoti - ${meeting.title}',
+          description: 'Meeting organized with Espoti',
+          location: meeting.placeName,
+          startDate: start,
+          endDate: start.add(const Duration(hours: 1)),
+        ));
+      } catch (e) {
+        debugPrint('Add to calendar failed: $e');
+      }
+    }
+    if (!opened) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('No calendar app available on this device.')));
+      return;
+    }
+    FeatureUsageLogger.instance
+        .log(FeatureUsageLogger.calendar, meetingId: meeting.id);
   }
 
   @override
@@ -258,6 +289,19 @@ class _MeetingDetailPageState extends State<MeetingDetailPage> {
               ),
             ),
           const SizedBox(height: AppDimensions.paddingM),
+          // Agregar la reunión al calendario del teléfono.
+          if (meeting.scheduledAt != null &&
+              meeting.status != MeetingRecord.canceled) ...[
+            SizedBox(
+              width: double.infinity,
+              child: EspotiButton(
+                label: 'Add to calendar',
+                variant: EspotiButtonVariant.secondary,
+                onPressed: () => _addToCalendar(meeting),
+              ),
+            ),
+            const SizedBox(height: AppDimensions.paddingM),
+          ],
           SizedBox(
             width: double.infinity,
             child: EspotiButton(
