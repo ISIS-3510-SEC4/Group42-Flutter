@@ -26,4 +26,6 @@ class LruCache<K, V> {
     _entries[key] = value;
     if (_entries.length > capacity) _entries.remove(_entries.keys.first);
   }
+
+  void remove(K key) => _entries.remove(key);
 }

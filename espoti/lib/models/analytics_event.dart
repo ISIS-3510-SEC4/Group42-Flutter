@@ -23,6 +23,8 @@ enum AnalyticsEventType {
   coffeePaymentSuccess('COFFEE_PAYMENT_SUCCESS'),
   coffeePaymentFailed('COFFEE_PAYMENT_FAILED'),
   coffeePaymentCancelled('COFFEE_PAYMENT_CANCELLED');
+  draftCreated('DRAFT_CREATED'),
+  draftCompleted('DRAFT_COMPLETED');
 
   const AnalyticsEventType(this.wireName);
 
