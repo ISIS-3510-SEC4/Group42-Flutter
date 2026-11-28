@@ -5,7 +5,10 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/widgets/espoti_top_bar.dart';
 import 'analytics_dashboard_view_model.dart';
 import 'analytics_dashboard_widgets.dart';
+import 'coffee_bq_view_model.dart';
+import 'coffee_contributions_content.dart';
 import 'platform_scope_selector.dart';
+import '../../core/analytics/platform_scope.dart';
 import 'meeting_peak_windows_page.dart';
 import 'planning_abandonment_page.dart';
 import 'recommendation_latency_page.dart';
@@ -31,9 +34,21 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
   final AnalyticsDashboardViewModel _viewModel = AnalyticsDashboardViewModel()
     ..start();
 
+  /// Sprint 4: coffee BQ on the same board (same database and live mode).
+  final CoffeeBqViewModel _coffee = CoffeeBqViewModel()..start();
+
+  void _setScope(PlatformScope scope) {
+    _viewModel.setScope(scope);
+    _coffee.setScope(scope);
+  }
+
+  Future<void> _refreshAll() =>
+      Future.wait([_viewModel.refresh(), _coffee.refresh()]);
+
   @override
   void dispose() {
     _viewModel.dispose();
+    _coffee.dispose();
     super.dispose();
   }
 
@@ -83,7 +98,7 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
               padding: const EdgeInsets.all(AppDimensions.paddingL),
               child: PlatformScopeSelector(
                 value: _viewModel.scope,
-                onChanged: _viewModel.setScope,
+                onChanged: _setScope,
               ),
             ),
             Expanded(
@@ -97,7 +112,7 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
         );
       case DashboardStatus.ready:
         return RefreshIndicator(
-          onRefresh: _viewModel.refresh,
+          onRefresh: _refreshAll,
           child: ListView(
             padding: const EdgeInsets.all(AppDimensions.paddingL),
             children: [
@@ -105,7 +120,7 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
               const SizedBox(height: AppDimensions.paddingS),
               PlatformScopeSelector(
                 value: _viewModel.scope,
-                onChanged: _viewModel.setScope,
+                onChanged: _setScope,
                 counts: _viewModel.eventCountByPlatform,
               ),
               const SizedBox(height: AppDimensions.paddingL),
@@ -119,8 +134,12 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
                 padding: EdgeInsets.symmetric(vertical: AppDimensions.paddingL),
                 child: Divider(color: AppColors.mauve30),
               ),
+<<<<<<< ours
               RecommendationLatencyContent(
                   data: _viewModel.recommendationLatency),
+=======
+              CoffeeContributionsContent(viewModel: _coffee),
+>>>>>>> theirs
               const SizedBox(height: AppDimensions.paddingL),
             ],
           ),

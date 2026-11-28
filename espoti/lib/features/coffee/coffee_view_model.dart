@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/analytics/coffee_analytics_tracker.dart';
 import '../../models/coffee_contribution.dart';
 import 'coffee_config.dart';
 import 'coffee_payment_gateway.dart';
@@ -53,12 +54,20 @@ typedef UrlLauncher = Future<bool> Function(Uri url);
 ///  - The app being closed mid-payment is handled: [start] restores the
 ///    pending contribution from SQLite and re-checks it.
 class CoffeeViewModel extends ChangeNotifier with WidgetsBindingObserver {
-  CoffeeViewModel({CoffeeRepository? repository, required UrlLauncher launcher})
-      : _repository = repository ?? CoffeeRepository.instance,
-        _launcher = launcher;
+  CoffeeViewModel({
+    CoffeeRepository? repository,
+    required UrlLauncher launcher,
+    CoffeeAnalyticsTracker? tracker,
+  })  : _repository = repository ?? CoffeeRepository.instance,
+        _launcher = launcher,
+        _tracker = tracker ?? CoffeeAnalyticsTracker();
 
   final CoffeeRepository _repository;
   final UrlLauncher _launcher;
+
+  /// Coffee business question: funnel events (viewed → amount → initiated
+  /// → cancelled). Success/failure events come only from the backend.
+  final CoffeeAnalyticsTracker _tracker;
 
   CoffeeFlowState _state = CoffeeFlowState.selecting;
   int? _selectedAmount = CoffeeConfig.suggestedAmountsCop[1];
@@ -98,6 +107,7 @@ class CoffeeViewModel extends ChangeNotifier with WidgetsBindingObserver {
     _started = true;
     WidgetsBinding.instance.addObserver(this);
     _repository.changes.addListener(_reloadHistory);
+    _tracker.viewed(paymentsConfigured: _repository.paymentsConfigured);
     await _reloadHistory();
     // App closed during a payment: resume the most recent pending one.
     final pending = _history.where((c) => c.isPending).toList();
@@ -111,6 +121,7 @@ class CoffeeViewModel extends ChangeNotifier with WidgetsBindingObserver {
     if (!canChangeAmount) return;
     _customSelected = false;
     _selectedAmount = amountCop;
+    _tracker.amountSelected(amountCop, suggested: true);
     _resetIfFinished();
     _notify();
   }
@@ -139,8 +150,10 @@ class CoffeeViewModel extends ChangeNotifier with WidgetsBindingObserver {
       }
       _set(CoffeeFlowState.registering, message: null);
       try {
+        // A typed amount is recorded once, when it is confirmed.
+        if (_customSelected) _tracker.amountSelected(value!, suggested: false);
         _active = await _repository.register(value!);
-        onRegistered(_active!);
+        _tracker.initiated(_active!.id, _active!.amountCop, _active!.provider);
       } catch (e) {
         _set(CoffeeFlowState.selecting,
             message: 'Your contribution could not be saved. Try again.');
@@ -159,7 +172,6 @@ class CoffeeViewModel extends ChangeNotifier with WidgetsBindingObserver {
     _set(CoffeeFlowState.openingCheckout, message: null);
     try {
       final session = await _repository.startCheckout(contribution);
-      onCheckoutStarted(contribution);
       final opened = await _launcher(session.checkoutUrl);
       _active = await _repository.refreshStatus(contribution);
       _apply(_active!,
@@ -197,7 +209,9 @@ class CoffeeViewModel extends ChangeNotifier with WidgetsBindingObserver {
     if (current == null || busy) return;
     final saved = await _repository.cancel(current);
     if (_disposed) return;
-    if (saved.status == CoffeeStatus.cancelled) onCancelled(saved);
+    if (saved.status == CoffeeStatus.cancelled) {
+      _tracker.cancelled(saved.id, saved.amountCop);
+    }
     _apply(saved);
   }
 
@@ -208,14 +222,6 @@ class CoffeeViewModel extends ChangeNotifier with WidgetsBindingObserver {
     _active = null;
     _set(CoffeeFlowState.selecting, message: null);
   }
-
-  // Hooks for analytics (Sprint 4 · coffee business question).
-  @protected
-  void onRegistered(CoffeeContribution c) {}
-  @protected
-  void onCheckoutStarted(CoffeeContribution c) {}
-  @protected
-  void onCancelled(CoffeeContribution c) {}
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {

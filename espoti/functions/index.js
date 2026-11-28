@@ -149,6 +149,26 @@ exports.wompiWebhook = onRequest(
           status: next, transactionId: tx.id, verifiedBy: "wompi-webhook",
           verifiedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
         });
+        // Sprint 4 · coffee BQ: the verified result as an analytics event.
+        // Deterministic id = at most one result event per contribution; the
+        // clients cannot create these event types (firestore.rules).
+        const eventId = `coffee_${ref.id}_result`;
+        t.set(db.collection("analytics_events").doc(eventId), {
+          id: eventId,
+          eventType: next === "APPROVED" ? "COFFEE_PAYMENT_SUCCESS" : "COFFEE_PAYMENT_FAILED",
+          userId: d.userId,
+          timestamp: FieldValue.serverTimestamp(),
+          sessionId: "server",
+          platform: d.platform === "KOTLIN" ? "KOTLIN" : "FLUTTER",
+          meetingId: null, placeId: null, step: null, durationMs: null,
+          metadata: {
+            contributionId: ref.id,
+            amountCop: Math.round(d.amountInCents / 100),
+            status: next,
+            provider: d.provider || "WOMPI_SANDBOX",
+            verifiedBy: "wompi-webhook"
+          }
+        });
       });
     } catch (e) {
       logger.error("Contribution update failed (Wompi will retry)", e);

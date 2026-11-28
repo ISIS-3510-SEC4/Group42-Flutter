@@ -151,4 +151,27 @@ class AnalyticsEventFactory {
       metadata: event.metadata,
     );
   }
+
+  /// Sprint 4 · Buy Me a Coffee funnel event. `metadata.contributionId`
+  /// links the events of one contribution. Pass [id] to make it idempotent
+  /// (one INITIATED / CANCELLED per contribution). Never contains card data
+  /// or personal data: only ids, the amount in COP and the provider.
+  AnalyticsEvent coffeeEvent(
+    AnalyticsEventType type,
+    String userId, {
+    String? contributionId,
+    int? amountCop,
+    Map<String, Object?> metadata = const {},
+    String? id,
+  }) =>
+      _create(
+        type,
+        userId,
+        metadata: {
+          if (contributionId != null) 'contributionId': contributionId,
+          if (amountCop != null) 'amountCop': amountCop,
+          ...metadata,
+        },
+        id: id,
+      );
 }

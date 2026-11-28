@@ -28,4 +28,7 @@ echo.
 echo === BQ abandono de planificacion ===
 node analytics\planning_abandonment.js
 echo.
+echo === Sprint 4: BQ contribuciones (Buy Me a Coffee) ===
+node analytics\coffee_contributions.js
+echo.
 pause

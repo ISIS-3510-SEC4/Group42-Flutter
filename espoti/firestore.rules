@@ -131,7 +131,14 @@ service cloud.firestore {
           "PLANNING_FLOW_COMPLETED",
           "FEATURE_USED",
           "FILTER_USED",
-          "MEETING_CREATED"
+          "MEETING_CREATED",
+          // Sprint 4 · Buy Me a Coffee (embudo). COFFEE_PAYMENT_SUCCESS y
+          // COFFEE_PAYMENT_FAILED NO están aquí a propósito: solo los escribe
+          // el backend (Admin SDK) tras verificar el pago con Wompi.
+          "COFFEE_SUPPORT_VIEWED",
+          "COFFEE_AMOUNT_SELECTED",
+          "COFFEE_PAYMENT_INITIATED",
+          "COFFEE_PAYMENT_CANCELLED"
         ]
         && (
           request.resource.data.get('durationMs', null) == null
@@ -213,7 +220,9 @@ service cloud.firestore {
     match /analytics_results/{resultId} {
       allow read: if signedIn() && resultId in [
         'planning_abandonment_FLUTTER',
-        'meeting_peak_windows_FLUTTER'
+        'meeting_peak_windows_FLUTTER',
+        // Sprint 4 · BQ de contribuciones (script analytics/coffee_contributions.js)
+        'coffee_contributions_ALL'
       ];
       allow write: if false;
     }
