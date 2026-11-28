@@ -100,15 +100,42 @@ class _ContactsPickerSheetState extends State<_ContactsPickerSheet> {
     ];
   }
 
+  // Micro-optimization: the search text of each contact is lower-cased once
+  // when the list loads (not once per contact per keystroke), and the
+  // filtered list is reused while the query and the list do not change
+  // (checking a contact rebuilds the sheet but no longer filters again).
+  List<String> _searchKeys = const [];
+  List<GoogleContact>? _visibleCache;
+  String? _visibleQuery;
+  List<GoogleContact>? _visibleSource;
+
+  List<GoogleContact> _visibleContacts() {
+    if (_visibleCache != null &&
+        _visibleQuery == _query &&
+        identical(_visibleSource, _contacts)) {
+      return _visibleCache!;
+    }
+    if (_searchKeys.length != _contacts.length ||
+        !identical(_visibleSource, _contacts)) {
+      _searchKeys = [
+        for (final c in _contacts)
+          '${c.displayName.toLowerCase()}\n${c.email.toLowerCase()}\n${c.phone}',
+      ];
+    }
+    final q = _query.trim().toLowerCase();
+    _visibleSource = _contacts;
+    _visibleQuery = _query;
+    return _visibleCache = q.isEmpty
+        ? _contacts
+        : [
+            for (var i = 0; i < _contacts.length; i++)
+              if (_searchKeys[i].contains(q)) _contacts[i],
+          ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final visible = _contacts.where((c) {
-      final q = _query.toLowerCase();
-      return q.isEmpty ||
-          c.displayName.toLowerCase().contains(q) ||
-          c.email.toLowerCase().contains(q) ||
-          c.phone.contains(q);
-    }).toList();
+    final visible = _visibleContacts();
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
